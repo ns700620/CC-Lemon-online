@@ -508,7 +508,7 @@ function mountFloor(id,key){
 /* ===== かめはめ波のビーム =====
    先頭(kame_head_out/in)の円と、持続部分(kame_body_out/in)の円を並べて、使用者→相手へ伸ばします。
    円なので、どんな角度・距離でも、回転でドットが崩れません。絵が無いときは円を自動で描きます */
-const BEAM={head:20,body:20,gap:.1,headGap:.1,ms:1600};
+const BEAM={head:16,body:16,gap:.1,headGap:.1,ms:1600};
 /* head/body=円の直径(--px単位) / gap=円どうしの間隔(body直径の何倍。小さいほど密) / headGap=先頭と、すぐ後ろの円との間隔(同) /
    ms=端から端まで伸びきるまでの時間。先頭だけ → 先頭+円1つ → 先頭+円2つ… と、円ひとつぶんずつ伸びます */
 const beams=[];
@@ -1052,7 +1052,7 @@ function teamBuildBoard(){
     const st=document.createElement('div');st.className='status box team-status';
     const nm=document.createElement('div');nm.className='team-name';
     const label=document.createElement('span');label.textContent=f.name;
-    const icon=spr('backwater',.25);icon.className='backwater-icon';icon.hidden=true;
+    const icon=spr('backwater',.40);icon.className='backwater-icon';icon.hidden=true;
     nm.append(label,icon);
     const stats=document.createElement('div');stats.className='team-stats';
     st.append(nm,stats);
