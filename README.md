@@ -125,7 +125,8 @@ npm start
 | `pistol_you.png` / `pistol_opp.png` | ピストル |
 | `shield_you.png` / `shield_opp.png` | シールド |
 | `mirror_you.png` / `mirror_opp.png` | ミラー |
-| `kame_head.png` / `kame_body.png` | かめはめ波 |
+| `kame_you.png` / `kame_opp.png` | かめはめ波 |
+| `kame_head_in.png`, `kame_head_out.png` / `kame_body_in.png`, `kame_body_out.png`| かめはめ波（アニメーション用） |
 | `lemon_gift.png` | レモン渡しのアイコン |
 | `juice.png` | レモン果汁(4×4。レモンのまま攻撃を受けたときに弾ける) |
 | `floor_you.png` / `floor_opp.png` | 足元の床(無ければ自動で楕円を描く) |
