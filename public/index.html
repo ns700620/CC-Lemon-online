@@ -344,8 +344,8 @@ const GUARD_OFFSET={x:0,y:0};   // 味方を守るとき、守る相手の位置
 const TEAM_BOOST={2:1.25,3:1};   // 人数ごとの全体倍率(2=ダブル/2vs2を少し大きく)。絵・台座・ステータス枠の幅に効きます
 const TEAM_SCALE={y:.7,c:.45};  // ダブル/トリプル/乱闘チームの絵の倍率。y=味方(大きめ) / c=敵(小さめ)
 const SIDE_SCALE={y:1.8,c:1};  // 側ごとの倍率。y=自分 / c=相手。自分だけ大きくするなら y を大きく
-const FLIP_OPP=true;  // 戦闘中、相手側の「レモン」の絵(lemon_opp)だけを左右反転して表示する。反転済みの画像を自分で用意したら false
-const flipSprite=(k,side)=>FLIP_OPP&&side==='c'&&k==='L';   // レモン以外の敵の絵は反転しない
+const FLIP_MINE=true;  // 戦闘中、自分側の「レモン」と「ミラー」の絵(lemon_you / mirror_you)だけを左右反転して表示する。反転済みの画像を自分で用意したら false
+const flipSprite=(k,side)=>FLIP_MINE&&side==='y'&&(k==='L'||k==='M');   // 相手側の絵と、そのほかの行動は反転しない
 const SIZE={L:2.5,P:2.5,B:2.5,M:2.5,K:2.5};              // 行動ごとの基本の大きさ
 
 /* ===== ドット絵(すべて仮: 2×2の「テクスチャなし」柄) =====
@@ -364,6 +364,9 @@ const SPRITES={
   /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
      左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
   lemon:MISSING,pistol:MISSING,shield:MISSING,mirror:MISSING,kame:MISSING,give:{img:'/assets/img/lemon_gift.png'},_missing:MISSING};
+SPRITES.kame_head={img:'/assets/img/kame_head.png'};   // かめはめ波ビームの先頭(円)
+SPRITES.kame_body={img:'/assets/img/kame_body.png'};   // かめはめ波ビームの持続部分(円)
+// 脈打たせたいときは SPRITES.kame_body_b={img:'/assets/img/kame_body_b.png'}; を足すと、kame_body と交互に並びます
 SPRITES.backwater={img:'/assets/img/backwater.png'};   // 背水の陣のとき、名前の横に出る画像
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
 const spriteName=(k,side)=>{const sp=k==='G'?'give':ACTIONS[k].sp,n=sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:sp};
@@ -497,6 +500,49 @@ function mountFloor(id,key){
     n.onload=()=>{$(id).parentElement.style.setProperty('--fh',`calc(var(--fw)*${n.naturalHeight/n.naturalWidth})`);aim()}} // 画像の縦横比のまま高さを決めるelse n=ellipse();
   $(id).replaceChildren(n);
 }
+/* ===== かめはめ波のビーム =====
+   先頭(kame_head)の円と、持続部分(kame_body)の円を並べて、使用者→相手へ伸ばします。
+   円なので、どんな角度・距離でも、回転でドットが崩れません。絵が無いときは円を自動で描きます */
+const BEAM={head:14,body:10,gap:.6,ms:700};   // head/body=円の直径(--px単位) / gap=円の間隔(直径の何倍。小さいほど密) / ms=伸びる時間
+const beams=[];
+function clearBeams(){beams.splice(0).forEach(b=>b.remove())}
+function circleCanvas(d){                       // 仮のドット円(中心が白、外へ向かって濃くなる)
+  const c=document.createElement('canvas');c.width=c.height=d;const g=c.getContext('2d'),r=d/2;
+  const pal=['#ffffff','#bfeaff','#4aa8ff','#1b5fd0'];
+  for(let y=0;y<d;y++)for(let x=0;x<d;x++){
+    const q=Math.hypot(x+.5-r,y+.5-r)/r;
+    if(q<=1){g.fillStyle=q<.3?pal[0]:q<.55?pal[1]:q<.8?pal[2]:pal[3];g.fillRect(x,y,1,1)}
+  }
+  return c;
+}
+function beamNode(key,n,dots){
+  const sp=SPRITES[key],css=`position:absolute;top:50%;width:calc(${n}*var(--px));height:calc(${n}*var(--px));image-rendering:pixelated;transform:translate(-50%,-50%)`;
+  let el;
+  if(sp&&sp.img){
+    el=new Image();el.src=sp.img;
+    el.onerror=()=>{const c=circleCanvas(dots);c.style.cssText=css+';left:'+el.style.left;el.replaceWith(c)};
+  }else el=circleCanvas(dots);
+  el.style.cssText=css;return el;
+}
+function fireBeam(fromEl,toEl){
+  const ar=$('arena'),A=ar.getBoundingClientRect();
+  const ctr=e=>{let r=e.getBoundingClientRect();if(!r.width)r=e.parentElement.getBoundingClientRect();return{x:r.left-A.left+r.width/2,y:r.top-A.top+r.height/2}};
+  const p=ctr(fromEl),q=ctr(toEl),dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy);
+  const probe=document.createElement('div');probe.style.cssText='position:absolute;width:var(--px);visibility:hidden';ar.append(probe);
+  const U=probe.getBoundingClientRect().width;probe.remove();
+  const dH=BEAM.head*U,step=Math.max(2,BEAM.body*U*BEAM.gap);
+  const box=document.createElement('div');
+  box.style.cssText=`position:absolute;left:${p.x}px;top:${p.y-dH/2}px;width:${L}px;height:${dH}px;transform-origin:0 50%;transform:rotate(${Math.atan2(dy,dx)}rad);pointer-events:none;z-index:6`;
+  const body=document.createElement('div');body.style.cssText='position:absolute;inset:0;clip-path:inset(0 100% 0 0)';
+  for(let x=0,k=0;x<=L;x+=step,k++){
+    const n=beamNode(k%2&&SPRITES.kame_body_b?'kame_body_b':'kame_body',BEAM.body,15);n.style.left=x+'px';body.append(n);
+  }
+  const head=beamNode('kame_head',BEAM.head,21);head.style.left='0px';
+  box.append(body,head);ar.append(box);beams.push(box);
+  const t={duration:BEAM.ms,easing:'steps(10)',fill:'forwards'};
+  body.animate([{clipPath:'inset(0 100% 0 0)'},{clipPath:'inset(0 0 0 0)'}],t);
+  head.animate([{transform:'translate(-50%,-50%)'},{transform:`translate(calc(${L}px - 50%),-50%)`}],t);
+}
 function burst(fx){
   const ar=$('arena'),A=ar.getBoundingClientRect(),R=fx.getBoundingClientRect(),cx=R.left-A.left+R.width/2,cy=R.top-A.top+R.height/2;
   fx.style.opacity=0; // レモン本体は消える
@@ -521,11 +567,13 @@ async function animate(a,b,who,gives=[]){
   });
   say(`${names.you}: ${actionLabel(a)}！　　${names.cpu}: ${actionLabel(b)}！`);
   await sleep(800);
-  if('PK'.includes(aa)){fy.classList.remove('show');fy.classList.add('fly')}
-  if('PK'.includes(bb)){fc.classList.remove('show');fc.classList.add('fly')}
+  const shoot=(f,g,k)=>{if(k==='K')fireBeam(f,g);else if(k==='P'){f.classList.remove('show');f.classList.add('fly')}};   // かめはめ波=ビーム / ピストル=弾が飛ぶ
+  shoot(fy,fc,aa);shoot(fc,fy,bb);
   await sleep(750);
-  if(bb==='M'&&'PK'.includes(aa)){fy.classList.remove('fly');fy.classList.add('back')}
-  if(aa==='M'&&'PK'.includes(bb)){fc.classList.remove('fly');fc.classList.add('back')}
+  if(bb==='M'&&aa==='K'){clearBeams();fireBeam(fc,fy)}      // ミラーで反射: ビームが逆向きに伸びる
+  if(aa==='M'&&bb==='K'){clearBeams();fireBeam(fy,fc)}
+  if(bb==='M'&&aa==='P'){fy.classList.remove('fly');fy.classList.add('back')}
+  if(aa==='M'&&bb==='P'){fc.classList.remove('fly');fc.classList.add('back')}
   const o=resolve(ra,rb);
   say(describe(ra,rb,o));
   if(o.you&&ra==='L'&&a!=='G')burst(fy);
@@ -538,6 +586,7 @@ async function animate(a,b,who,gives=[]){
     say(`${g.from}は ${g.to}に レモンを ${g.amount}こ ゆずった！`);await sleep(MSG_MS.other);
   }
   ['stY','stC'].forEach(i=>$(i).classList.remove('blink'));$('arena').classList.remove('flash');
+  clearBeams();
   fy.className='fx';fc.className='fx';fy.replaceChildren();fc.replaceChildren();fy.style.opacity=fc.style.opacity='';
   return o;
 }
@@ -880,6 +929,7 @@ async function banimate(m){
   // ② 攻撃が相手へ飛ぶ
   m.order.forEach(i=>{
     const act=m.acts[i],t=act.t;if(!'PK'.includes(act.a)||t<0)return;
+    if(act.a==='K'){fireBeam(fxOf(i),fxOf(t));return}   // かめはめ波はビーム
     const f=fxOf(i),A0=f.parentElement.getBoundingClientRect(),G=fxOf(t).parentElement.getBoundingClientRect();
     f.classList.remove('show');f.style.opacity=1;
     f.animate([{transform:'none'},{transform:`translate(${(G.left+G.width/2)-(A0.left+A0.width/2)}px,${G.bottom-A0.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
@@ -892,11 +942,13 @@ async function banimate(m){
   }
   for(const e of m.ev){
     say(evText(e));
+    if(e.k==='reflect'&&e.a==='K'){clearBeams();fireBeam(fxOf(e.to),fxOf(e.by))}   // 反射されたビーム
     if(e.v!=null){stOf(e.v).classList.add('blink');$('arena').classList.add('flash');
       if(e.k==='hit'&&m.acts[e.v].a==='L')burst(fxOf(e.v))}
     await sleep(MSG_MS.brw_other);
     $('arena').classList.remove('flash');document.querySelectorAll('.status.blink').forEach(x=>x.classList.remove('blink'));
   }
+  clearBeams();
   document.querySelectorAll('.fx').forEach(f=>{f.getAnimations().forEach(x=>x.cancel());f.className='fx';f.style.opacity='';f.replaceChildren()});
   // ④ 状態を反映
   const wasAlive=P[B.you].alive;
@@ -972,7 +1024,7 @@ function teamBuildBoard(){
     const st=document.createElement('div');st.className='status box team-status';
     const nm=document.createElement('div');nm.className='team-name';
     const label=document.createElement('span');label.textContent=f.name;
-    const icon=spr('backwater',.25);icon.className='backwater-icon';icon.hidden=true;
+    const icon=spr('backwater',.35);icon.className='backwater-icon';icon.hidden=true;
     nm.append(label,icon);
     const stats=document.createElement('div');stats.className='team-stats';
     st.append(nm,stats);
@@ -1128,6 +1180,7 @@ async function teamAnimate(m){
   // ② そのあと攻撃(ピストル/かめはめ波)が対象へ向かって飛ぶ。味方をかばった場合も、狙われた味方の位置へ飛ぶ
   m.order.forEach(i=>{
     const act=m.acts[i],t=act?.t;if(!act||!'PK'.includes(act.a)||t==null||t<0)return;
+    if(act.a==='K'){fireBeam($(`tfx${i}`),$(`tfx${t}`));return}   // かめはめ波はビーム(味方をかばった場合も、狙われた味方へ)
     const f=$(`tfx${i}`),g=$(`tfx${t}`),A=f.parentElement.getBoundingClientRect(),G=g.parentElement.getBoundingClientRect();
     f.classList.remove('show');f.style.opacity=1;
     f.animate([{transform:'translateX(-50%)'},{transform:`translate(calc(-50% + ${(G.left+G.width/2)-(A.left+A.width/2)}px),${G.bottom-A.bottom}px)`}],{duration:700,easing:'steps(8)',fill:'forwards'});
@@ -1140,12 +1193,14 @@ async function teamAnimate(m){
   }
   for(const e of m.ev){
     say(teamEventText(e));
+    if(e.k==='reflect'&&e.a==='K'){clearBeams();fireBeam($(`tfx${e.to}`),$(`tfx${e.by}`))}   // 反射されたビーム
     if(e.v!=null){$(`tcard${e.v}`).querySelector('.team-status').classList.add('blink');$('arena').classList.add('flash');
       if(e.k==='hit'&&m.acts[e.v]?.a==='L')burst($(`tfx${e.v}`));}
     await sleep(MSG_MS.brw_other);$('arena').classList.remove('flash');
     document.querySelectorAll('.team-status.blink').forEach(x=>x.classList.remove('blink'));
   }
   document.querySelectorAll('.team-fxw').forEach(w=>{w.style.zIndex=''});
+  clearBeams();
   document.querySelectorAll('.team-fxw .fx').forEach(f=>{f.getAnimations().forEach(a=>a.cancel());f.className='fx';f.style.opacity='';f.replaceChildren()});
   T.fighters=m.fighters.map((f,i)=>({...T.fighters[i],...f}));
   teamDraw();
