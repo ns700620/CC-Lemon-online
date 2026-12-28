@@ -434,8 +434,7 @@ function buildButtons(){
     const a=ACTIONS[b.dataset.a];b.replaceChildren();
     const tx=document.createElement('span');
     tx.innerHTML=a.name+(a.cost?`<small>🍋×${a.cost}</small>`:'<small>🍋+1</small>');
-    const isK=b.dataset.a==='K';   // かめはめ波のアイコンは、ビームの先頭(kame_head_out + kame_head_in)を重ねたもの
-    b.append(isK?beamIcon(9):spr(spriteName(b.dataset.a,'c'),b.dataset.a==='L'?1.5:1.1),tx); // コマンドアイコンは小さめ
+    b.append(spr(spriteName(b.dataset.a,'c'),b.dataset.a==='L'?1.5:1.1),tx); // コマンドアイコンは小さめ
   });
   const giveIcon=$('giveBtn').querySelector('.give-icon');
   giveIcon.replaceChildren(spr('give',1.1));
@@ -509,7 +508,7 @@ function mountFloor(id,key){
 /* ===== かめはめ波のビーム =====
    先頭(kame_head_out/in)の円と、持続部分(kame_body_out/in)の円を並べて、使用者→相手へ伸ばします。
    円なので、どんな角度・距離でも、回転でドットが崩れません。絵が無いときは円を自動で描きます */
-const BEAM={head:20,body:20,gap:.3,headGap:.3,ms:1400};
+const BEAM={head:20,body:20,gap:.1,headGap:.1,ms:1600};
 /* head/body=円の直径(--px単位) / gap=円どうしの間隔(body直径の何倍。小さいほど密) / headGap=先頭と、すぐ後ろの円との間隔(同) /
    ms=端から端まで伸びきるまでの時間。先頭だけ → 先頭+円1つ → 先頭+円2つ… と、円ひとつぶんずつ伸びます */
 const beams=[];
