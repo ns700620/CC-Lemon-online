@@ -611,7 +611,7 @@ async function animate(a,b,who,gives=[]){
   if(o.you||o.cpu)$('arena').classList.add('flash');
   await sleep(ra==='L'&&rb==='L'&&a!=='G'&&b!=='G'?MSG_MS.charge:MSG_MS.other);
   for(const g of gives){
-    say(`${g.from}は ${g.to}に レモンを ${g.amount}こ ゆずった！`);await sleep(MSG_MS.other);
+    say(`${g.from}は ${g.to}に レモンを ${g.amount}こ わたした！`);await sleep(MSG_MS.other);
   }
   ['stY','stC'].forEach(i=>$(i).classList.remove('blink'));$('arena').classList.remove('flash');
   clearBeams();
@@ -847,7 +847,7 @@ function showChoicePanel(title,choices,onBack){
 function showTransferAmount(actorName,target,max,onConfirm,onBack){
   const box=$('tgt');box.replaceChildren();
   const note=document.createElement('div');note.className='tgt-note';
-  note.textContent=`${actorName} → ${target.name}　いくつ ゆずる？`;
+  note.textContent=`${actorName} → ${target.name}　いくつ わたす？`;
   box.append(note);
   let amount=1;
   const counter=document.createElement('div');counter.className='transfer-counter';
@@ -859,7 +859,7 @@ function showTransferAmount(actorName,target,max,onConfirm,onBack){
   up.onclick=()=>{amount=Math.min(max,amount+1);refresh()};
   counter.append(down,value,up);box.append(counter);
   const help=document.createElement('div');help.className='transfer-help';help.textContent=`1〜${max}こ　（のこり ${max}こ）`;box.append(help);
-  const ok=document.createElement('button');ok.className='b';ok.textContent='ゆずる';ok.onclick=()=>onConfirm(amount);box.append(ok);
+  const ok=document.createElement('button');ok.className='b';ok.textContent='わたす';ok.onclick=()=>onConfirm(amount);box.append(ok);
   const back=document.createElement('button');back.className='b'+palCls('amountBack');back.textContent='もどる';back.onclick=onBack;box.append(back);
   refresh();$('cmd').hidden=true;$('tgt').hidden=false;(max>1?up:ok).focus();
 }
