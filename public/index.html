@@ -364,9 +364,14 @@ const SPRITES={
   /* 各行動は「名前_you(自分側)」「名前_opp(相手側)」の2枚。画像が無い・読めない場合は2×2の仮絵になります。
      左右で同じ絵でよい行動は、片方を消して下の共通の絵(lemon: など)を {img:'...'} にしても動きます。 */
   lemon:MISSING,pistol:MISSING,shield:MISSING,mirror:MISSING,kame:MISSING,give:{img:'/assets/img/lemon_gift.png'},_missing:MISSING};
-SPRITES.kame_head={img:'/assets/img/kame_head.png'};   // かめはめ波ビームの先頭(円)
-SPRITES.kame_body={img:'/assets/img/kame_body.png'};   // かめはめ波ビームの持続部分(円)
-// 脈打たせたいときは SPRITES.kame_body_b={img:'/assets/img/kame_body_b.png'}; を足すと、kame_body と交互に並びます
+/* かめはめ波ビーム: 先頭(head)と持続部分(body)を、それぞれ「外側の円(out)」と「内側の円(in)」の2枚に分けて描く。
+   重なり順は 下から: 持続部分のout(古い順) → 先頭のout → 持続部分のin(古い順) → 先頭のin。
+   これで、内側の円どうしが連続してつながります。out と in は、同じキャンバスサイズ(正方形)で、中心を合わせて描いてください */
+SPRITES.kame_head_out={img:'/assets/img/kame_head_out.png'};
+SPRITES.kame_head_in={img:'/assets/img/kame_head_in.png'};
+SPRITES.kame_body_out={img:'/assets/img/kame_body_out.png'};
+SPRITES.kame_body_in={img:'/assets/img/kame_body_in.png'};
+// 脈打たせたいときは kame_body_out_b / kame_body_in_b も同じ形で足すと、無印と交互に並びます
 SPRITES.backwater={img:'/assets/img/backwater.png'};   // 背水の陣のとき、名前の横に出る画像
 // 行動kの絵の名前。side: 'y'=自分側 / 'c'=相手側
 const spriteName=(k,side)=>{const sp=k==='G'?'give':ACTIONS[k].sp,n=sp+(side==='y'?'_you':'_opp');return SPRITES[n]?n:sp};
@@ -429,8 +434,8 @@ function buildButtons(){
     const a=ACTIONS[b.dataset.a];b.replaceChildren();
     const tx=document.createElement('span');
     tx.innerHTML=a.name+(a.cost?`<small>🍋×${a.cost}</small>`:'<small>🍋+1</small>');
-    const icon=b.dataset.a==='K'?'kame_head':spriteName(b.dataset.a,'c');   // かめはめ波のアイコンはビームの先頭(kame_head)
-    b.append(spr(icon,b.dataset.a==='L'?1.5:1.1),tx); // コマンドアイコンは小さめ
+    const isK=b.dataset.a==='K';   // かめはめ波のアイコンは、ビームの先頭(kame_head_out + kame_head_in)を重ねたもの
+    b.append(isK?beamIcon(9):spr(spriteName(b.dataset.a,'c'),b.dataset.a==='L'?1.5:1.1),tx); // コマンドアイコンは小さめ
   });
   const giveIcon=$('giveBtn').querySelector('.give-icon');
   giveIcon.replaceChildren(spr('give',1.1));
@@ -502,30 +507,37 @@ function mountFloor(id,key){
   $(id).replaceChildren(n);
 }
 /* ===== かめはめ波のビーム =====
-   先頭(kame_head)の円と、持続部分(kame_body)の円を並べて、使用者→相手へ伸ばします。
+   先頭(kame_head_out/in)の円と、持続部分(kame_body_out/in)の円を並べて、使用者→相手へ伸ばします。
    円なので、どんな角度・距離でも、回転でドットが崩れません。絵が無いときは円を自動で描きます */
-const BEAM={head:20,body:20,gap:.1,headGap:.1,ms:1500};
+const BEAM={head:20,body:20,gap:.3,headGap:.3,ms:1400};
 /* head/body=円の直径(--px単位) / gap=円どうしの間隔(body直径の何倍。小さいほど密) / headGap=先頭と、すぐ後ろの円との間隔(同) /
    ms=端から端まで伸びきるまでの時間。先頭だけ → 先頭+円1つ → 先頭+円2つ… と、円ひとつぶんずつ伸びます */
 const beams=[];
 function clearBeams(){beams.splice(0).forEach(b=>b.remove())}
-function circleCanvas(d){                       // 仮のドット円(中心が白、外へ向かって濃くなる)
+function circleCanvas(d,part){                  // 仮のドット円。part: 'out'=外側(縁) / 'in'=内側(中心が白)
   const c=document.createElement('canvas');c.width=c.height=d;const g=c.getContext('2d'),r=d/2;
   const pal=['#ffffff','#bfeaff','#4aa8ff','#1b5fd0'];
   for(let y=0;y<d;y++)for(let x=0;x<d;x++){
     const q=Math.hypot(x+.5-r,y+.5-r)/r;
-    if(q<=1){g.fillStyle=q<.3?pal[0]:q<.55?pal[1]:q<.8?pal[2]:pal[3];g.fillRect(x,y,1,1)}
+    if(part==='out'&&q<=1){g.fillStyle=q>.6?pal[3]:pal[2];g.fillRect(x,y,1,1)}
+    if(part==='in'&&q<=.6){g.fillStyle=q<.3?pal[0]:pal[1];g.fillRect(x,y,1,1)}
   }
   return c;
 }
-function beamNode(key,n,dots){
+function beamNode(key,n,dots,part){
   const sp=SPRITES[key],css=`position:absolute;top:50%;width:calc(${n}*var(--px));height:calc(${n}*var(--px));image-rendering:pixelated;transform:translate(-50%,-50%)`;
   let el;
   if(sp&&sp.img){
     el=new Image();el.src=sp.img;
-    el.onerror=()=>{const c=circleCanvas(dots);c.style.cssText=css+';left:'+el.style.left+';visibility:'+(el.style.visibility||'visible');el.replaceWith(c)};
-  }else el=circleCanvas(dots);
+    el.onerror=()=>{const c=circleCanvas(dots,part);c.style.cssText=css+';left:'+el.style.left+';visibility:'+(el.style.visibility||'visible');el.replaceWith(c)};
+  }else el=circleCanvas(dots,part);
   el.style.cssText=css;return el;
+}
+function beamIcon(n){                           // コマンド一覧用: 先頭の外側+内側を重ねたアイコン
+  const w=document.createElement('span');
+  w.style.cssText=`position:relative;flex:none;display:inline-block;width:calc(${n}*var(--px));height:calc(${n}*var(--px))`;
+  ['out','in'].forEach(p=>{const e=beamNode('kame_head_'+p,n,21,p);e.style.left='50%';w.append(e)});
+  return w;
 }
 function fireBeam(fromEl,toEl,hideFrom=true){
   const ar=$('arena'),A=ar.getBoundingClientRect();
@@ -538,17 +550,26 @@ function fireBeam(fromEl,toEl,hideFrom=true){
   const N=Math.max(1,Math.round((L-stepH)/(dB*BEAM.gap))+1),stepB=N>1?(L-stepH)/(N-1):0;   // N段で、先頭がちょうど相手に届く
   const box=document.createElement('div');
   box.style.cssText=`position:absolute;left:${p.x}px;top:${p.y-dH/2}px;width:${L}px;height:${dH}px;transform-origin:0 50%;transform:rotate(${Math.atan2(dy,dx)}rad);pointer-events:none;z-index:6`;
+  const outL=document.createElement('div'),inL=document.createElement('div');   // 外側の層(下) / 内側の層(上)
+  outL.style.cssText=inL.style.cssText='position:absolute;inset:0';
   for(let j=0;j<N;j++){                                // 持続部分の円(最初は非表示。先頭が進むたびに1つずつ現れる)
-    const n=beamNode(j%2&&SPRITES.kame_body_b?'kame_body_b':'kame_body',BEAM.body,15);
-    n.style.left=(j*stepB)+'px';n.style.visibility='hidden';box.append(n);
+    [[outL,'out'],[inL,'in']].forEach(([layer,part])=>{
+      const alt=j%2&&SPRITES[`kame_body_${part}_b`]?'_b':'';
+      const n=beamNode(`kame_body_${part}${alt}`,BEAM.body,15,part);
+      n.style.left=(j*stepB)+'px';n.style.visibility='hidden';layer.append(n);
+    });
   }
-  const head=beamNode('kame_head',BEAM.head,21);head.style.left='0px';box.append(head);   // 先頭は最後(いちばん手前)
-  ar.append(box);beams.push(box);
+  [[outL,'out'],[inL,'in']].forEach(([layer,part])=>{  // 先頭は各層の最後(その層でいちばん手前)
+    const h=beamNode('kame_head_'+part,BEAM.head,21,part);h.style.left='0px';layer.append(h);
+  });
+  box.append(outL,inL);ar.append(box);beams.push(box);
   const dt=BEAM.ms/N;
   for(let k=1;k<=N;k++)setTimeout(()=>{
     if(!box.isConnected)return;
-    box.children[k-1].style.visibility='visible';
-    box.lastElementChild.style.left=((k-1)*stepB+stepH)+'px';
+    [outL,inL].forEach(layer=>{
+      layer.children[k-1].style.visibility='visible';
+      layer.lastElementChild.style.left=((k-1)*stepB+stepH)+'px';
+    });
   },k*dt);
 }
 function burst(fx){
