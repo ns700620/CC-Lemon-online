@@ -43,7 +43,7 @@
   /* ===== マルチのステータス枠幅: この値を変更すると乱闘・ダブル・トリプルに反映 ===== */
   --multi-status-width:11em; /* 例: 9em / 12em / 15em */
   /* ボタンの色プリセット(3種類)。どのボタンに使うかは、スクリプトの PAL 表で指定します */
-  --pal1-bg1:#555555; --pal1-bg2:#242424; --pal1-line:#004ab1; --pal1-ink:#aaaaaa;   /* プリセット1(暗め) */
+  --pal1-bg1:#555555; --pal1-bg2:#242424; --pal1-line:#004ab1; --pal1-ink:#ffffff;   /* プリセット1(暗め) */
   --pal2-bg1:#ffe3e3; --pal2-bg2:#f1b5b5; --pal2-line:#c04b4b; --pal2-ink:var(--ink); /* プリセット2(赤系) */
   --pal3-bg1:#e0f5e0; --pal3-bg2:#aedcae; --pal3-line:#3f8f3f; --pal3-ink:var(--ink); /* プリセット3(緑系) */
   /* レモン渡しの相手選びの「味方」「敵」ラベル */
@@ -847,7 +847,7 @@ function showChoicePanel(title,choices,onBack){
 function showTransferAmount(actorName,target,max,onConfirm,onBack){
   const box=$('tgt');box.replaceChildren();
   const note=document.createElement('div');note.className='tgt-note';
-  note.textContent=`${actorName} → ${target.name}　いくつ わたす？`;
+  note.textContent=`${actorName} → ${target.name}　何個 渡す？`;
   box.append(note);
   let amount=1;
   const counter=document.createElement('div');counter.className='transfer-counter';
@@ -858,8 +858,8 @@ function showTransferAmount(actorName,target,max,onConfirm,onBack){
   down.onclick=()=>{amount=Math.max(1,amount-1);refresh()};
   up.onclick=()=>{amount=Math.min(max,amount+1);refresh()};
   counter.append(down,value,up);box.append(counter);
-  const help=document.createElement('div');help.className='transfer-help';help.textContent=`1〜${max}こ　（のこり ${max}こ）`;box.append(help);
-  const ok=document.createElement('button');ok.className='b';ok.textContent='わたす';ok.onclick=()=>onConfirm(amount);box.append(ok);
+  const help=document.createElement('div');help.className='transfer-help';help.textContent=`1〜${max}個　（のこり ${max}個）`;box.append(help);
+  const ok=document.createElement('button');ok.className='b';ok.textContent='渡す';ok.onclick=()=>onConfirm(amount);box.append(ok);
   const back=document.createElement('button');back.className='b'+palCls('amountBack');back.textContent='もどる';back.onclick=onBack;box.append(back);
   refresh();$('cmd').hidden=true;$('tgt').hidden=false;(max>1?up:ok).focus();
 }
