@@ -167,4 +167,4 @@ npm start
 - フォント: x8y12pxDenkiChip（でんきチップ）
 Copyright 2026 The x8y12pxDenkiChip Project Authors (https://github.com/hicchicc/x8y12pxDenkiChip)
 Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org)
-- ドット絵: nishi072006
+- ドット絵: ns700620
